@@ -1,0 +1,305 @@
+---
+title: "Assignment 4"
+author: "Valeria De La Rocha"
+format: html
+editor: visual
+---
+
+```{r}
+#| label: setup
+#| include: false
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE
+)
+
+packages <- c("ISLR2", "MASS", "boot")
+
+for (pkg in packages) {
+  if (!require(pkg, character.only = TRUE)) {
+    install.packages(pkg, repos = "https://cloud.r-project.org")
+    library(pkg, character.only = TRUE)
+  }
+}
+```
+
+# Question 3
+
+## 3(a)
+
+K-fold cross-validation is done by splitting the data into k equal parts. The model is trained on k-1 foldes and tested on the fold that was left out. This is repeated until every fold has been used as the test set one time. Then, the test errors are averaged.
+
+## 3(b)
+
+Compared to the validation set approach K-fold cross-validation is usually better than the validation set approach because it uses more of the data for training and testing. The validation set approach only uses part of the data for training and part for testing, so the result can depend a lot on the random split. A disadvantage is that k-fold cross-validation takes more time because the model has to be fit multiple times.
+
+### Compared to LOOCV
+
+LOOCV means leave-one-out cross-validation. It uses one observation as the test set and all other observations as the training set. This is repeated for every observation. K-fold cross-validation is faster than LOOCV because it fits fewer models. LOOCV can take a long time for large data sets. A disadvantage of k-fold cross-validation is that it may have a little more bias than LOOCV, but it usually has less variance and is more practical.
+
+# Question 5
+
+```{r}
+data(Default)
+set.seed(1)
+```
+
+## 5(a)
+
+```{r}
+model_full <- glm(default ~ income + balance,
+                  data = Default,
+                  family = binomial)
+summary(model_full)
+```
+
+This logistic regression model uses income and balance to predict whether a person defaults. From the output, both income and balance have small p-values, so both variables appear to be related to default.
+
+## 5(b)
+
+```{r}
+set.seed(1)
+train_index <- sample(1:nrow(Default), nrow(Default) / 2)
+train_data <- Default[train_index, ]
+valid_data <- Default[-train_index, ]
+model_train <- glm(default ~ income + balance,
+                   data = train_data,
+                   family = binomial)
+prob_valid <- predict(model_train,
+                      newdata = valid_data,
+                      type = "response")
+pred_valid <- ifelse(prob_valid > 0.5, "Yes", "No")
+validation_error <- mean(pred_valid != valid_data$default)
+validation_error
+```
+
+The validation set error is 2.54%. This means about 2.54% of the validation observations were classified incorrectly. This is a fairly low error rate, so income and balance do a good job predicting default in this split. 
+
+## 5(c)
+
+```{r}
+set.seed(2)
+train_index2 <- sample(1:nrow(Default), nrow(Default) / 2)
+train_data2 <- Default[train_index2, ]
+valid_data2 <- Default[-train_index2, ]
+model_train2 <- glm(default ~ income + balance,
+                    data = train_data2,
+                    family = binomial)
+prob_valid2 <- predict(model_train2,
+                       newdata = valid_data2,
+                       type = "response")
+pred_valid2 <- ifelse(prob_valid2 > 0.5, "Yes", "No")
+validation_error2 <- mean(pred_valid2 != valid_data2$default)
+validation_error2
+```
+
+```{r}
+set.seed(3)
+train_index3 <- sample(1:nrow(Default), nrow(Default) / 2)
+train_data3 <- Default[train_index3, ]
+valid_data3 <- Default[-train_index3, ]
+model_train3 <- glm(default ~ income + balance,
+                    data = train_data3,
+                    family = binomial)
+prob_valid3 <- predict(model_train3,
+                       newdata = valid_data3,
+                       type = "response")
+pred_valid3 <- ifelse(prob_valid3 > 0.5, "Yes", "No")
+validation_error3 <- mean(pred_valid3 != valid_data3$default)
+validation_error3
+```
+
+```{r}
+set.seed(4)
+train_index4 <- sample(1:nrow(Default), nrow(Default) / 2)
+train_data4 <- Default[train_index4, ]
+valid_data4 <- Default[-train_index4, ]
+model_train4 <- glm(default ~ income + balance,
+                    data = train_data4,
+                    family = binomial)
+prob_valid4 <- predict(model_train4,
+                       newdata = valid_data4,
+                       type = "response")
+pred_valid4 <- ifelse(prob_valid4 > 0.5, "Yes", "No")
+validation_error4 <- mean(pred_valid4 != valid_data4$default)
+validation_error4
+```
+
+The three validation errors were 0.0238, 0.0264, and 0.0256. These are close to each other, but they are not exactly the same. This happens because each random split puts different observations into the training and validation sets. Overall, the error rate stays around 2% to 3%. 
+
+## 5(d)
+
+```{r}
+set.seed(1)
+train_index_student <- sample(1:nrow(Default), nrow(Default) / 2)
+train_student <- Default[train_index_student, ]
+valid_student <- Default[-train_index_student, ]
+model_student <- glm(default ~ income + balance + student,
+                     data = train_student,
+                     family = binomial)
+prob_student <- predict(model_student,
+                        newdata = valid_student,
+                        type = "response")
+pred_student <- ifelse(prob_student > 0.5, "Yes", "No")
+student_error <- mean(pred_student != valid_student$default)
+student_error
+```
+
+The validation error after adding student is 2.60%. The first model without student had an error of 2.54%. Since the error is slightly higher after adding student, the student variable did not improve the model in this split. 
+
+# Question 6
+
+```{r}
+set.seed(1)
+```
+
+## 6(a)
+
+```{r}
+glm_fit <- glm(default ~ income + balance,
+               data = Default,
+               family = binomial)
+summary(glm_fit)$coef
+```
+
+The standard error for income is about 0.000004985. The standard error for balance is about 0.0002274. These values are shown in the `Std. Error` column. 
+
+## 6(b)
+
+```{r}
+boot_fn <- function(data, index) {
+  fit <- glm(default ~ income + balance,
+             data = data[index, ],
+             family = binomial)
+  
+  return(coef(fit)[c("income", "balance")])
+}
+```
+
+This function fits the logistic regression model using a bootstrap sample and returns the coefficient estimates for income and balance. 
+
+## 6(c)
+
+```{r}
+set.seed(1)
+boot_results <- boot(Default, boot_fn, R = 1000)
+boot_results
+```
+
+```{r}
+boot_se <- apply(boot_results$t, 2, sd)
+boot_se
+```
+
+The bootstrap standard error for income is about 0.000004866. The bootstrap standard error for balance is about 0.0002299. 
+
+## 6(d) 
+The standard errors from the regular logistic regression output and the bootstrap are very close. For income, the regular standard error is about 0.000004985, and the bootstrap standard error is about 0.000004866. For balance, the regular standard error is about 0.0002274, and the bootstrap standard error is about 0.0002299. This means both methods give similar results. 
+
+# Question 9
+
+```{r}
+data(Boston)
+```
+
+## 9(a)
+
+```{r}
+mu_hat <- mean(Boston$medv)
+mu_hat
+```
+
+The estimated population mean of `medv` is 22.53. This means the average median home value in the Boston data is about 22.53 thousand dollars. 
+
+## 9(b)
+
+```{r}
+se_mu <- sd(Boston$medv) / sqrt(nrow(Boston))
+se_mu
+```
+
+The estimated standard error is 0.4089. This tells us how much the sample mean would be expected to vary if we took many different samples. 
+
+## 9(c)
+
+```{r}
+boot_mean <- function(data, index) {
+  return(mean(data$medv[index]))
+}
+set.seed(1)
+boot_mean_results <- boot(Boston, boot_mean, R = 1000)
+boot_mean_results
+```
+
+```{r}
+boot_mean_se <- sd(boot_mean_results$t)
+boot_mean_se
+```
+
+The bootstrap standard error is 0.4107. This is very close to the formula-based standard error of 0.4089, so the bootstrap gives a similar estimate. 
+
+## 9(d)
+
+```{r}
+lower_ci <- mu_hat - 2 * boot_mean_se
+upper_ci <- mu_hat + 2 * boot_mean_se
+c(lower_ci, upper_ci)
+```
+
+The approximate 95% confidence interval is from 21.71 to 23.35. This means we estimate that the true population mean of `medv` is likely in this range. 
+
+## 9(e)
+
+```{r}
+mu_med <- median(Boston$medv)
+mu_med
+```
+
+The estimated median of `medv` is 21.20. This means about half of the Boston census tracts have `medv` values below 21.20 and half are above it. 
+
+## 9(f)
+
+```{r}
+boot_median <- function(data, index) {
+  return(median(data$medv[index]))
+}
+set.seed(1)
+boot_median_results <- boot(Boston, boot_median, R = 1000)
+boot_median_results
+```
+
+```{r}
+boot_median_se <- sd(boot_median_results$t)
+boot_median_se
+```
+
+The bootstrap standard error of the median is 0.3778. Since there is no simple formula for the standard error of the median, the bootstrap is helpful for estimating it. 
+
+## 9(g)
+
+```{r}
+mu_10 <- quantile(Boston$medv, 0.10)
+mu_10
+```
+
+The estimated tenth percentile of `medv` is 12.75. This means about 10% of the Boston census tracts have `medv` values below 12.75. 
+
+## 9(h)
+
+```{r}
+boot_10 <- function(data, index) {
+  return(quantile(data$medv[index], 0.10))
+}
+set.seed(1)
+boot_10_results <- boot(Boston, boot_10, R = 1000)
+boot_10_results
+```
+
+```{r}
+boot_10_se <- sd(boot_10_results$t)
+boot_10_se
+```
+
+The bootstrap standard error for the tenth percentile is 0.4768. This gives an estimate of how much the tenth percentile could change from sample to sample. 
